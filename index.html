@@ -509,6 +509,10 @@ footer{color:#b9c3d6;padding:22px 16px 28px}
 .pr-tip{background:#f3f6fb;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.7}.pr-tip .en{color:#3d4a63;font-size:13.5px;text-align:left}
 .pr-sound{margin-top:6px;font-size:13.5px;color:#5c4510}
 .pr-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+
+.hw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:14px}
+.card.hw.due{border-color:#e6d7ad;box-shadow:0 0 0 3px rgba(201,165,76,.14),var(--shadow)}
+.hw-ex{margin-top:8px;font:14px Inter,system-ui;color:#3d4a63;background:#f6f4ee;border-radius:10px;padding:6px 10px}
 </style>
 </head>
 <body>
@@ -985,7 +989,7 @@ function renderTrainee() {
   if (st.placed) {
     h += '<div class="grid stats4 stagger">' + kpi("📘", passed, "/" + st.plan.length, "دروس مجتازة") + kpi("⭐", avg || 0, "٪", "متوسط أفضل درجاتك") +
          kpi("🎯", st.placementPct, "٪", "نتيجة تحديد المستوى") + kpi("🔁", st.history.length, "", "آخر المحاولات") + "</div>";
-    side = (st.deadline ? deadlineCard(st, passed) : "") + badgesHtml(st, passed) + toolsCard(st, passed);
+    side = (st.deadline ? deadlineCard(st, passed) : "") + badgesHtml(st, passed) + toolsCard(st, passed) + careCard(st);
   }
   if (!st.placed) {
     h += '<div class="card" style="margin-top:16px"><h2 style="margin-top:0">👋 مرحبًا بك في برنامجك التدريبي</h2>' +
@@ -1368,6 +1372,43 @@ function sendTask() {
 var CHAT = { open: false, lessonId: null, title: "", msgs: [], busy: false, rec: false, hint: "", voice: (function () { try { return localStorage.getItem("le_ai_voice") !== "0"; } catch (e) { return true; } })() };
 var IS_ANDROID = /Android/i.test(navigator.userAgent), IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
  
+var HW = { list: [], open: false };
+function careCard(st) {
+  var n = st.hardCount || 0, due = st.hardDue || 0;
+  return '<div class="card" style="margin-top:16px"><div class="row"><b>🎯 كلماتي الصعبة</b><span class="spacer"></span><span class="badge ' + (due ? "gold" : "grey") + ' en">' + n + "</span></div>" +
+    '<div class="muted" style="font-size:14px;margin:4px 0 10px">' + (n ? "كلمات احتاجت تصحيحًا في نطقك" + (due ? "، منها <b>" + due + "</b> للمراجعة اليوم." : ".") : "عندما تسجّل نطقك 🎤 وتحتاج كلمة إلى تصحيح، تُضاف هنا لتراجعها لاحقًا.") + "</div>" +
+    (n ? '<button class="btn gold sm" onclick="openHard()">🎤 راجع كلماتي الصعبة</button>' : "") + "</div>" +
+    '<div class="card" style="margin-top:16px"><b>📧 تذكيرات البريد</b><div class="muted" style="font-size:14px;margin:4px 0 8px">' + (st.email ? "تصلك التذكيرات على هذا البريد إذا انقطعت عن الدروس 3 أيام." : "أضف بريدك ليصلك تذكير لطيف إذا انقطعت عن الدروس 3 أيام.") + "</div>" +
+    '<div class="row" style="gap:8px;flex-wrap:nowrap"><input id="myMail" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" value="' + esc(st.email || "") + '" style="flex:1;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:16px Inter,system-ui"><button class="btn sm" onclick="saveMail()">حفظ</button></div></div>';
+}
+function saveMail() {
+  var v = document.getElementById("myMail").value;
+  api("apiSetEmail", S.session.id, S.session.pin, v).then(function (r) { S.state.email = r.email; toast(r.email ? "✅ تم حفظ بريدك — ستصلك التذكيرات" : "تم حذف البريد"); }).catch(function (e) { toast(e.message); });
+}
+function openHard() {
+  loading("جارٍ تجهيز كلماتك الصعبة…");
+  api("apiHardWords", S.session.id, S.session.pin).then(function (r) { HW.list = r.list; renderHard(); try { top0(); } catch (e) {} })
+    .catch(function (e) { toast(e.message); renderTrainee(); });
+}
+function closeHard() { HW.open = false; S.state.hardCount = HW.list.length; S.state.hardDue = HW.list.filter(function (x) { return x.due; }).length; renderTrainee(); }
+function renderHard() {
+  HW.open = true;
+  var lab = { close: "قريب", wrong: "يحتاج تصحيح", missing: "لم يُسمع" };
+  var h = '<button class="back" onclick="closeHard()">→ صفحتي</button><div class="card"><div class="h1" style="font-size:22px">🎯 كلماتي الصعبة</div>' +
+    '<div class="muted">استمع 🔊 ثم سجّل 🎤. الكلمة التي تنطقها صحيحة تُحذف من القائمة، والبقية تعود للمراجعة بعد يوم ثم يومين ثم أربعة أيام.</div></div>';
+  if (!HW.list.length) h += '<div class="card" style="margin-top:14px;text-align:center;font-size:18px">🌟 لا توجد كلمات صعبة الآن — أحسنت!</div>';
+  else h += '<div class="hw-grid">' + HW.list.map(function (x) {
+    return '<div class="card hw' + (x.due ? " due" : "") + '"><div class="row"><b class="en" style="font-size:21px">' + esc(x.w) + '</b><span class="spacer"></span><span class="badge ' + (x.r === "wrong" ? "bad" : "gold") + '">' + esc(lab[x.r] || x.r) + "</span></div>" +
+      (x.heard ? '<div class="muted" style="font-size:13.5px">سُمعت: <span dir="ltr">' + esc(x.heard) + "</span></div>" : "") +
+      (x.note ? '<div style="font-size:14px;margin-top:4px">💡 ' + esc(x.note) + "</div>" : "") +
+      (x.ex ? '<div class="hw-ex" dir="ltr">' + esc(x.ex) + "</div>" : "") +
+      '<div class="row" style="margin-top:10px;gap:6px">' + sayBtn(x.w) + micBtn(x.w) +
+      (x.ex ? '<button class="btn sm ghost" onclick="pronOpen(this.getAttribute(\'data-t\'))" data-t="' + esc(x.ex) + '">🎤 الجملة</button>' : "") +
+      '<span class="spacer"></span><small class="muted">' + (x.due ? "للمراجعة اليوم" : "لاحقًا") + " · " + x.n + "×</small></div></div>";
+  }).join("") + "</div>";
+  show(h);
+}
+ 
 var PR = { target: "", url: "", busy: false };
 function micBtn(t) { return '<button class="say mic" title="سجّل نطقك وصحّحه" onclick="pronOpen(this.getAttribute(\'data-t\'))" data-t="' + esc(t) + '">🎤</button>'; }
 function prBox(html) {
@@ -1375,7 +1416,8 @@ function prBox(html) {
   if (!b) { b = document.createElement("div"); b.id = "prBox"; b.onclick = function (e) { if (e.target === b && !PR.busy) prClose(); }; document.body.appendChild(b); }
   b.innerHTML = '<div class="pr-card">' + html + "</div>"; b.style.display = "flex";
 }
-function prClose() { var b = document.getElementById("prBox"); if (b) { b.style.display = "none"; b.innerHTML = ""; } PR.busy = false; }
+function prClose() { var b = document.getElementById("prBox"); if (b) { b.style.display = "none"; b.innerHTML = ""; } PR.busy = false;
+  if (HW.open && S.session) api("apiHardWords", S.session.id, S.session.pin).then(function (r) { HW.list = r.list; if (HW.open) renderHard(); }).catch(function () {}); }
 function pronOpen(t) {
   if (PR.busy) return;
   if (!S.session) { toast("سجّل الدخول إلى صفحتك أولًا لتستخدم تصحيح النطق."); return; }
