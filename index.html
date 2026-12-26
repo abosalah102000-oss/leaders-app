@@ -485,6 +485,30 @@ footer{color:#b9c3d6;padding:22px 16px 28px}
 @media (max-width:1300px){main{margin:18px 16px 0}}
 @media (max-width:640px){main{margin:0;border-radius:0;border:0;box-shadow:none;padding:18px 14px 50px}}
 @media print{html,body{background:#fff!important}main{margin:0;border:0;box-shadow:none;border-radius:0;background:#fff;padding:0}}
+
+/* ---- صور المفردات + تصحيح النطق ---- */
+.vocab th.pic,.vocab td.pic{width:62px;text-align:center;padding-inline:6px}
+.vocab td.pic span{display:inline-grid;place-items:center;width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#f7f0dc,#e8edf6);font-size:27px;line-height:1;box-shadow:inset 0 0 0 1px #e5e0d2}
+.say.mic{color:#8c6a1f}
+.pr-hint{margin:10px 0 12px;padding:10px 14px;border-radius:12px;background:#fbf6e7;border:1px solid #ecdcae;font-size:14.5px;color:#5c4510}
+#prBox{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(5,14,31,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.pr-card{width:min(460px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:20px;padding:16px 18px 18px;box-shadow:0 24px 60px rgba(0,0,0,.35);border:1px solid rgba(201,165,76,.35)}
+.pr-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}.pr-h b{font-size:17px;color:#0f2547}.pr-x{margin-inline-start:auto;border:0;background:#f1eee5;border-radius:10px;width:34px;height:34px;cursor:pointer;font-size:15px}
+.pr-rec{width:100%;height:400px;border:0;border-radius:16px;display:block}
+.pr-wait{text-align:center;padding:16px 8px;color:#3d4a63;line-height:1.9}
+.pr-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 10px}
+.pr-ring{--c:#1f7a55;width:78px;height:78px;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1%),#ece8dc 0);position:relative}
+.pr-ring::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#fff}.pr-ring b{position:relative;font-size:19px;color:#0f2547}
+.pr-ring.mid{--c:#c9a54c}.pr-ring.low{--c:#c2453d}
+.pr-words{flex:1;min-width:180px;display:flex;flex-wrap:wrap;gap:6px}
+.pw{padding:4px 10px;border-radius:999px;font:700 15px Inter,system-ui;border:1px solid transparent}
+.pw.good{background:#e1f3ea;color:#1f7a55;border-color:#bfe3cf}.pw.close{background:#fbf3dc;color:#8a6a1c;border-color:#ecdcae}
+.pw.wrong{background:#fbe7e5;color:#b42318;border-color:#f3c5c0}.pw.missing{background:#f1f1f1;color:#888;text-decoration:line-through}
+.pr-heard{font-size:14px;color:#6f7a92;margin-bottom:8px}.pr-heard span{color:#0f2547;font-weight:700}
+.pr-notes{margin:0 0 10px;padding-inline-start:20px;font-size:14.5px;line-height:1.8}
+.pr-tip{background:#f3f6fb;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.7}.pr-tip .en{color:#3d4a63;font-size:13.5px;text-align:left}
+.pr-sound{margin-top:6px;font-size:13.5px;color:#5c4510}
+.pr-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
 </style>
 </head>
 <body>
@@ -1156,8 +1180,9 @@ function sectionHtml(L, key) {
   if (key === "obj") return '<h3 class="en bi">By the end of this lesson, you will be able to:</h3><h3 style="margin-top:2px">بنهاية هذا الدرس ستكون قادرًا على:</h3><ul class="objs bil">' + L.objectives.map(function (o, i) { var en = (L.objectivesEn || [])[i]; return "<li>" + (en ? '<span class="en bi">' + esc(en) + "</span>" : "") + '<span class="ar">' + esc(o) + "</span></li>"; }).join("") + "</ul>" +
     '<div class="intro" style="margin-top:16px">💡 طريقة الدراسة: تنقّل بين الأقسام بالترتيب، استمع لكل كلمة ومثال بالضغط على 🔊، أجب عن التدريبات قبل كشف الإجابة، ثم أدِّ اختبار الاجتياز (النجاح من ' + L.passMark + "٪).</div>" + timePlan(L);
   if (key === "vocab") return '<div class="row"><h3 style="margin:0">المفردات والتعبيرات (' + L.vocab.length + ')</h3><span class="spacer"></span><button class="btn sm ghost" onclick="speakAll(S.lesson.vocab.map(function(v){return v[0]}))">🔊 استمع للكل</button></div>' +
-    '<div style="overflow-x:auto" dir="ltr"><table class="vocab"><tr><th>Word / Phrase</th><th class="m">المعنى</th><th>Example</th></tr>' +
-    L.vocab.map(function (v) { return '<tr><td class="w">' + sayBtn(v[0]) + esc(v[0]) + '</td><td class="m">' + esc(v[1]) + '</td><td class="ex">' + sayBtn(v[2]) + esc(v[2]) + "</td></tr>"; }).join("") + "</table></div>" +
+    '<div class="pr-hint">🎤 اضغط الميكروفون بجانب أي كلمة أو مثال واقرأه بصوتك — يصحّح لك النطق فورًا ويوضح الصوت الذي تحتاج تحسينه.</div>' +
+    '<div style="overflow-x:auto" dir="ltr"><table class="vocab"><tr><th class="pic"></th><th>Word / Phrase</th><th class="m">المعنى</th><th>Example</th></tr>' +
+    L.vocab.map(function (v, i) { var pc = (L.pics && L.pics[i]) || "📘"; return '<tr><td class="pic"><span>' + esc(pc) + '</span></td><td class="w">' + sayBtn(v[0]) + micBtn(v[0]) + esc(v[0]) + '</td><td class="m">' + esc(v[1]) + '</td><td class="ex">' + sayBtn(v[2]) + micBtn(v[2]) + esc(v[2]) + "</td></tr>"; }).join("") + "</table></div>" +
     checkHtml("v", "🧠 تدريب سريع على المفردات", "أكمل الفراغ بالكلمة المناسبة أو اختر الكلمة التي تطابق المعنى — يظهر التصحيح فورًا.", L._drill);
   if (key === "gram") return '<h3 class="en" style="text-align:right">' + esc(L.grammar.title) + '</h3><div class="intro">' + esc(L.grammar.intro) + '</div><div class="grid gpoints">' +
     L.grammar.points.map(function (p) { return '<div class="gp"><div class="rule">' + esc(p[0]) + "</div><div>" + esc(p[1]) + '</div><div class="ex"><span>' + esc(p[2]) + "</span>" + sayBtn(p[2]) + "</div></div>"; }).join("") + "</div>" +
@@ -1342,6 +1367,82 @@ function sendTask() {
  
 var CHAT = { open: false, lessonId: null, title: "", msgs: [], busy: false, rec: false, hint: "", voice: (function () { try { return localStorage.getItem("le_ai_voice") !== "0"; } catch (e) { return true; } })() };
 var IS_ANDROID = /Android/i.test(navigator.userAgent), IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+ 
+var PR = { target: "", url: "", busy: false };
+function micBtn(t) { return '<button class="say mic" title="سجّل نطقك وصحّحه" onclick="pronOpen(this.getAttribute(\'data-t\'))" data-t="' + esc(t) + '">🎤</button>'; }
+function prBox(html) {
+  var b = document.getElementById("prBox");
+  if (!b) { b = document.createElement("div"); b.id = "prBox"; b.onclick = function (e) { if (e.target === b && !PR.busy) prClose(); }; document.body.appendChild(b); }
+  b.innerHTML = '<div class="pr-card">' + html + "</div>"; b.style.display = "flex";
+}
+function prClose() { var b = document.getElementById("prBox"); if (b) { b.style.display = "none"; b.innerHTML = ""; } PR.busy = false; }
+function pronOpen(t) {
+  if (PR.busy) return;
+  if (!S.session) { toast("سجّل الدخول إلى صفحتك أولًا لتستخدم تصحيح النطق."); return; }
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+  try { if (typeof nvStop === "function") nvStop(); } catch (e) {}
+  PR.target = String(t || "").trim(); if (!PR.target) return;
+  var html = prRecHtml(PR.target), inline = (window.top === window) || micAllowed();
+  if (inline) {
+    prBox('<div class="pr-h"><b>🎤 سجّل نطقك</b><button class="pr-x" onclick="prClose()">✕</button></div><iframe class="pr-rec" allow="microphone; autoplay"></iframe>');
+    var f = document.querySelector("#prBox iframe"); f.srcdoc = html; return;
+  }
+  var w = null; try { w = window.open("", "le_pron", "width=400,height=540"); } catch (e) {}
+  if (!w) { toast("اسمح بفتح النوافذ المنبثقة لهذا الموقع ثم أعد المحاولة."); return; }
+  try { w.document.open(); w.document.write(html); w.document.close(); w.focus(); } catch (e) { try { w.close(); } catch (e2) {} toast("تعذّر فتح نافذة التسجيل."); return; }
+  prBox('<div class="pr-h"><b>🎤 سجّل نطقك</b><button class="pr-x" onclick="prClose()">✕</button></div><div class="pr-wait">فُتحت نافذة التسجيل 🎙️<br>اقرأ <b dir="ltr">' + esc(PR.target) + "</b> بصوت واضح، وسيتوقف التسجيل وحده عند انتهائك.</div>");
+}
+window.addEventListener("message", function (e) {
+  var d = e.data; if (!d || !d.lePron) return;
+  if (d.cancel) { prClose(); return; }
+  if (d.b64) prGrade(d.b64);
+});
+function prGrade(b64) {
+  try { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); if (PR.url) URL.revokeObjectURL(PR.url); PR.url = URL.createObjectURL(new Blob([u], { type: "audio/wav" })); } catch (e) {}
+  PR.busy = true;
+  prBox('<div class="pr-h"><b>⏳ جارٍ تحليل نطقك…</b></div><div class="pr-wait"><div class="spin" style="margin:6px auto 12px"></div><span dir="ltr">' + esc(PR.target) + "</span></div>");
+  api("apiPronounce", S.session.id, S.session.pin, S.lesson ? S.lesson.id : "", PR.target, { b64: b64, mime: "audio/wav" })
+    .then(function (r) { PR.busy = false; prResult(r); })
+    .catch(function (err) { PR.busy = false; prBox('<div class="pr-h"><b>⚠️ لم يتم التصحيح</b><button class="pr-x" onclick="prClose()">✕</button></div><div class="pr-wait">' + esc(err.message) + '</div><div class="pr-act"><button class="btn gold sm" onclick="pronOpen(PR.target)">🔁 حاول مرة أخرى</button></div>'); });
+}
+function prResult(r) {
+  var lab = { good: "صحيح", close: "قريب", wrong: "يحتاج تصحيح", missing: "لم يُسمع" };
+  var cls = r.score >= 85 ? "ok" : r.score >= 60 ? "mid" : "low";
+  var head = r.score >= 85 ? "🌟 نطق ممتاز!" : r.score >= 60 ? "👍 جيد — اقتربت جدًا" : "💪 حاول مرة أخرى";
+  var notes = r.words.filter(function (w) { return w.r !== "good"; });
+  prBox('<div class="pr-h"><b>' + head + '</b><button class="pr-x" onclick="prClose()">✕</button></div>' +
+    '<div class="pr-top"><div class="pr-ring ' + cls + '" style="--p:' + r.score + '"><b class="en">' + r.score + '%</b></div>' +
+    '<div class="pr-words" dir="ltr">' + r.words.map(function (w) { return '<span class="pw ' + w.r + '" title="' + esc(lab[w.r]) + '">' + esc(w.w) + "</span>"; }).join(" ") + "</div></div>" +
+    (r.heard ? '<div class="pr-heard">سمعتك تقول: <span dir="ltr">' + esc(r.heard) + "</span></div>" : "") +
+    (notes.length ? '<ul class="pr-notes">' + notes.map(function (w) { return '<li><b dir="ltr">' + esc(w.w) + "</b> — " + esc(lab[w.r]) + (w.heardAs ? ' (سُمعت: <span dir="ltr">' + esc(w.heardAs) + "</span>)" : "") + (w.note ? ": " + esc(w.note) : "") + "</li>"; }).join("") + "</ul>" : "") +
+    (r.tip ? '<div class="pr-tip">💡 ' + esc(r.tip) + (r.tipEn ? '<div class="en" dir="ltr">' + esc(r.tipEn) + "</div>" : "") + (r.sound ? '<div class="pr-sound">الصوت الذي تحتاج التركيز عليه: <b dir="ltr">' + esc(r.sound) + "</b></div>" : "") + "</div>" : "") +
+    '<div class="pr-act"><button class="btn sm ghost" onclick="speak(PR.target)">🔊 النطق الصحيح</button>' + (PR.url ? '<button class="btn sm ghost" onclick="new Audio(PR.url).play()">▶ صوتي</button>' : "") + '<button class="btn sm gold" onclick="pronOpen(PR.target)">🔁 سجّل مرة أخرى</button></div>' +
+    (typeof r.left === "number" && r.left < 20 ? '<div class="muted" style="font-size:12.5px;text-align:center;margin-top:8px">متبقٍ لك اليوم ' + r.left + " محاولة تصحيح</div>" : ""));
+  try { if (r.score >= 85 && typeof confetti === "function") confetti(900); } catch (e) {}
+}
+function prRecHtml(t) {
+  var css = "body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:Tajawal,'Segoe UI',Arial,sans-serif;background:linear-gradient(160deg,#0b1d3a,#13294b 60%,#1d3a66);color:#fff;text-align:center;padding:18px;box-sizing:border-box}" +
+    ".t{font:800 22px system-ui,Arial;direction:ltr;background:#fff;color:#0f2547;border-radius:16px;padding:12px 18px;max-width:94%;line-height:1.4}" +
+    "#b{width:118px;height:118px;border-radius:50%;border:0;font-size:46px;background:#fff;color:#8c6a1f;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.35)}" +
+    "#b.on{background:#c9a54c;color:#0b1d3a;animation:p 1.2s infinite}@keyframes p{50%{box-shadow:0 0 0 18px rgba(201,165,76,0)}}" +
+    "#lv{width:180px;height:8px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}#lv i{display:block;height:100%;width:0;background:#e8d49a;transition:width .08s}" +
+    "#c{border:0;border-radius:12px;padding:9px 22px;background:rgba(255,255,255,.16);color:#fff;font:700 15px Tajawal,Arial;cursor:pointer}p{margin:0;font-size:15px;opacity:.92}";
+  var js = "(function(){var st,ctx,src,pr,bufs=[],rate=44100,on=false,voiced=false,sil=0,spk=0,t0=0,B=document.getElementById('b'),M=document.getElementById('m'),L=document.querySelector('#lv i');" +
+    "var tgt=(window.opener&&!window.opener.closed)?window.opener:window.parent;function post(d){d.lePron=1;try{tgt.postMessage(d,'*')}catch(e){}}" +
+    "function stopAll(){on=false;try{pr.disconnect();src.disconnect()}catch(e){}try{st.getTracks().forEach(function(t){t.stop()})}catch(e){}try{ctx.close()}catch(e){}st=null}" +
+    "function wav(){var n=0;bufs.forEach(function(b){n+=b.length});var r=rate/16000,out=Math.floor(n/r),pcm=new Int16Array(out),all=new Float32Array(n),o=0;bufs.forEach(function(b){all.set(b,o);o+=b.length});" +
+    "for(var i=0;i<out;i++){var a=Math.floor(i*r),z=Math.min(n,Math.floor((i+1)*r)),s=0,c=0;for(var j=a;j<z;j++){s+=all[j];c++}var v=c?s/c:0;v=Math.max(-1,Math.min(1,v*1.6));pcm[i]=v<0?v*32768:v*32767}" +
+    "var buf=new ArrayBuffer(44+pcm.length*2),dv=new DataView(buf);function w(o,s){for(var i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))}w(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,16000,true);dv.setUint32(28,32000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length*2,true);" +
+    "for(var k=0;k<pcm.length;k++)dv.setInt16(44+k*2,pcm[k],true);var u=new Uint8Array(buf),bin='';for(var q=0;q<u.length;q+=32768)bin+=String.fromCharCode.apply(null,u.subarray(q,q+32768));return btoa(bin)}" +
+    "function finish(){if(!on)return;stopAll();B.className='';if(!voiced){M.textContent='لم أسمعك 🙂 اضغط الميكروفون وأعد المحاولة';B.textContent='🎤';return}M.textContent='تم ✅ جارٍ الإرسال…';post({b64:wav()});setTimeout(function(){try{if(window.opener)window.close()}catch(e){}},300)}" +
+    "function start(){if(on)return;bufs=[];voiced=false;sil=0;spk=0;M.textContent='اسمح باستخدام الميكروفون…';navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){st=s;ctx=new (window.AudioContext||window.webkitAudioContext)();rate=ctx.sampleRate;src=ctx.createMediaStreamSource(s);pr=ctx.createScriptProcessor(4096,1,1);" +
+    "pr.onaudioprocess=function(e){if(!on)return;var d=e.inputBuffer.getChannelData(0),sum=0;for(var i=0;i<d.length;i+=8)sum+=d[i]*d[i];var rms=Math.sqrt(sum/(d.length/8)),ms=d.length/rate*1000;bufs.push(new Float32Array(d));L.style.width=Math.min(100,rms*600)+'%';" +
+    "if(rms>0.016){voiced=true;sil=0;spk+=ms}else if(voiced)sil+=ms;var el=Date.now()-t0;if((voiced&&spk>250&&sil>1100)||el>12000)finish();else if(!voiced&&el>8000)finish()};" +
+    "src.connect(pr);pr.connect(ctx.destination);on=true;t0=Date.now();B.className='on';B.textContent='⏹';M.textContent='تكلّم الآن… سيتوقف التسجيل وحده عندما تنتهي'}).catch(function(e){M.textContent='تعذّر تشغيل الميكروفون: '+(e&&e.name==='NotAllowedError'?'اسمح للميكروفون من شريط العنوان ثم اضغط 🎤':(e&&e.message||e));B.textContent='🎤'})}" +
+    "B.onclick=function(){if(on)finish();else start()};document.getElementById('c').onclick=function(){stopAll();post({cancel:1});try{if(window.opener)window.close()}catch(e){}};start()})();";
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>🎤 تسجيل النطق</title><style>' + css + "</style></head><body>" +
+    '<p>🎤 اقرأ بصوت واضح — Read aloud</p><div class="t">' + esc(t) + '</div><button id="b">🎤</button><div id="lv"><i></i></div><p id="m">جارٍ التحضير…</p><button id="c">إلغاء</button><script>' + js + "<\/script></body></html>";
+}
 function micAllowed() { try { return !!(document.featurePolicy && document.featurePolicy.allowsFeature("microphone")); } catch (e) { return false; } }
 function aiVoiceToggle() { CHAT.voice = !CHAT.voice; try { localStorage.setItem("le_ai_voice", CHAT.voice ? "1" : "0"); } catch (e) {} if (!CHAT.voice && window.speechSynthesis) speechSynthesis.cancel(); renderAI(); toast(CHAT.voice ? "🔊 سيقرأ مصطفى ردوده بصوت مسموع" : "🔇 أُوقف الرد الصوتي"); }
 function unlockTTS() { try { if (CHAT.voice && window.speechSynthesis) { var u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {} }
