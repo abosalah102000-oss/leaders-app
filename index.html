@@ -1849,6 +1849,235 @@ if (INITIAL_TRAINEE) {
   else api("apiDashboard").then(function (d) { S.dash = d; goTrainee(INITIAL_TRAINEE); }).catch(function () { goTrainee(INITIAL_TRAINEE); });
 } else goHome();
 </script>
+<script>
+
+
+(function () {
+   
+  var LC_KEY = "le_lc_v1", LC_TTL = 12 * 3600e3, LC_MAX = 18;
+  var lcAll = function () { try { return JSON.parse(localStorage.getItem(LC_KEY) || "{}"); } catch (e) { return {}; } };
+  var lcPut = function (k, v) {
+    try {
+      var m = lcAll(); m[k] = { t: Date.now(), d: v };
+      var ks = Object.keys(m).sort(function (a, b) { return m[b].t - m[a].t; });
+      ks.slice(LC_MAX).forEach(function (x) { delete m[x]; });
+      localStorage.setItem(LC_KEY, JSON.stringify(m));
+    } catch (e) { try { localStorage.removeItem(LC_KEY); } catch (x) {} }
+  };
+  window.lcClear = function () { try { localStorage.removeItem(LC_KEY); } catch (e) {} };
+  var CHANGES = ["apiSubmitQuiz", "apiSubmitTask", "apiSubmitFinal", "apiPromote", "apiSubmitPlacement"];
+  var apiNet = api;
+  api = function (fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (CHANGES.indexOf(fn) >= 0) lcClear();
+    if (fn === "apiGetLesson") {
+      var k = args[0] + "|" + args[2], m = lcAll(), hit = m[k];
+      var net = apiNet.apply(null, [fn].concat(args)).then(function (L) { try { lcPut(k, JSON.parse(JSON.stringify(L))); } catch (e) {} return L; });
+      if (hit && Date.now() - hit.t < LC_TTL) { net.catch(function () {}); return Promise.resolve(hit.d); }
+      return net;
+    }
+    return apiNet.apply(null, [fn].concat(args));
+  };
+   
+  window.lcPrefetch = function (st) {
+    try {
+      if (!st || !st.plan || !S.session) return;
+      var m = lcAll(), ids = st.plan.filter(function (p) { return p.status === "current"; }).map(function (p) { return p.id; });
+      if (st.intro && st.intro.status === "current") ids.unshift("L00");
+      ids.slice(0, 2).forEach(function (id) { var k = S.session.id + "|" + id; if (!m[k] || Date.now() - m[k].t > LC_TTL / 2) api("apiGetLesson", S.session.id, S.session.pin, id).catch(function () {}); });
+    } catch (e) {}
+  };
+
+   
+  var LVN = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+  var renderTraineeBase = renderTrainee;
+  renderTrainee = function () {
+    renderTraineeBase();
+    var st = S.state, lv = st && st.lv; if (!lv || !st.placed) return;
+    try {
+      if (lv.n >= 2) { var lb = document.querySelector(".lh-lvl"); if (lb) lb.innerHTML = "🎖 " + esc(lv.name) + (lv.band ? " · " + esc(lv.band) : ""); }
+      var cards = document.querySelectorAll(".lx-main .card"), doneCard = null;
+      for (var i = 0; i < cards.length; i++) if (cards[i].textContent.indexOf("أتممت جميع دروس خطتك") >= 0) { doneCard = cards[i]; break; }
+      var html = "";
+      if (lv.done) {
+        if (lv.canPromote) html = '<div class="card lvup"><div class="lvup-ic">🎉</div><div class="lvup-t"><b>مبارك! تأهلت إلى المستوى ' + LVN[lv.n + 1] + '</b><div>اجتزت ' + esc(lv.name) + ' بنتيجة اختبار نهائي <b class="en">' + lv.finalBest + '%</b>. تنتظرك خطة جديدة من <b class="en">' + lv.nextCount + '</b> درسًا متقدمًا ومهلة جديدة.</div></div>' +
+          '<div class="lvup-b"><button class="btn gold" onclick="lvPromote()">🚀 ابدأ المستوى ' + LVN[lv.n + 1] + '</button><button class="btn ghost" onclick="renderCert()">📜 شهادة ' + esc(lv.name) + '</button></div></div>';
+        else if (lv.maxed) html = '<div class="card lvup"><div class="lvup-ic">🏆</div><div class="lvup-t"><b>أتممت جميع المستويات المتاحة!</b><div>' + (lv.finalPassed ? 'نتيجة اختبارك النهائي <b class="en">' + lv.finalBest + '%</b>. ستُضاف دروس جديدة قريبًا بإذن الله.' : 'أدِّ الاختبار النهائي لتحصل على شهادة ' + esc(lv.name) + '.') + '</div></div><div class="lvup-b">' + (lv.finalPassed ? '<button class="btn gold" onclick="renderCert()">📜 الشهادة</button>' : '<button class="btn gold" onclick="startFinal()">📝 الاختبار النهائي</button>') + "</div></div>";
+        else html = '<div class="card lvup"><div class="lvup-ic">🏅</div><div class="lvup-t"><b>أتممت دروس ' + esc(lv.name) + '!</b><div>الخطوة الأخيرة: اجتز <b>الاختبار النهائي</b> بنسبة <b class="en">' + lv.pass + '%</b> فأكثر لتحصل على الشهادة وتتأهل إلى <b>المستوى ' + LVN[lv.n + 1] + '</b>.' + (lv.finalTaken ? ' أفضل نتيجة لك حتى الآن: <b class="en">' + lv.finalBest + "%</b> — يمكنك الإعادة." : "") + '</div></div><div class="lvup-b"><button class="btn gold" onclick="startFinal()">📝 الاختبار النهائي</button></div></div>';
+      }
+      if (doneCard && html) doneCard.outerHTML = html;
+      else if (html) { var main = document.querySelector(".lx-main"); if (main) main.insertAdjacentHTML("afterbegin", html); }
+      var side = document.querySelector(".lx-side");
+      if (side) side.insertAdjacentHTML("afterbegin", lvTrack(lv));
+    } catch (e) { console.warn(e); }
+    lcPrefetch(st);
+  };
+  function lvTrack(lv) {
+    var max = Math.max(lv.n + 1, 2), h = '<div class="card lvtrack"><div class="row"><b>🎖 مسار المستويات</b></div><div class="lvt">';
+    for (var n = 1; n <= max; n++) {
+      var cls = n < lv.n ? "done" : n === lv.n ? "cur" : "next";
+      h += '<div class="lvt-s ' + cls + '"><span>' + (n < lv.n ? "✓" : n) + "</span><small>" + LVN[n] + "</small></div>" + (n < max ? '<i class="' + (n < lv.n ? "done" : "") + '"></i>' : "");
+    }
+    h += "</div>";
+    if (lv.hist && lv.hist.length) h += '<div class="lvt-c">' + lv.hist.map(function (x, i) { return '<button class="btn sm ghost" onclick="renderCert(' + i + ')">📜 شهادة ' + esc(x.name) + ' <span class="en">' + (x.final != null ? x.final + "%" : "") + "</span></button>"; }).join("") + "</div>";
+    return h + "</div>";
+  }
+  window.lvPromote = function () {
+    if (!confirm("ستبدأ الآن المستوى التالي بخطة جديدة ومهلة جديدة. تبقى شهادة مستواك الحالي محفوظة. هل تريد المتابعة؟")) return;
+    loading("جارٍ تجهيز خطتك الجديدة…");
+    api("apiPromote", S.session.id, S.session.pin).then(function (st) { S.state = st; renderTrainee(); top0(); try { confetti(3500); } catch (e) {} toast("🚀 بدأ " + st.lv.name + " — بالتوفيق!"); })
+      .catch(function (e) { toast(e.message); loadTrainee(); });
+  };
+
+   
+  renderCert = function (idx) {
+    var st = S.state, t = st.trainee, lv = st.lv || { n: 1, hist: [] }, h = (typeof idx === "number" && lv.hist) ? lv.hist[idx] : null;
+    var name, count, avg, fin, date;
+    if (h) { name = h.name; count = h.count; avg = h.avg; fin = h.final; date = h.at; }
+    else {
+      name = lv.name || "المستوى الأول"; count = st.plan.length; date = st.history.length ? st.history[0].ts : Date.now();
+      avg = Math.round(st.plan.reduce(function (s, p) { return s + p.best; }, 0) / Math.max(1, st.plan.length)); fin = lv.finalBest;
+    }
+    var band = h ? h.band : (lv.band || st.levelLabel || "");
+    $app.innerHTML = '<div class="noprint row" style="margin-bottom:14px"><button class="back" onclick="renderTrainee()">→ صفحتي</button><span class="spacer"></span><button class="btn" onclick="window.print()">🖨 طباعة الشهادة</button></div>' +
+      '<div class="cert"><img class="clogo" src="' + LOGO + '" alt=""><div class="t1">مدارس الأندلس الأهلية — فرع الزهراء بنين</div><div class="t2">شهادة إتمام ' + esc(name) + '</div><div class="en" style="font-size:18px;color:var(--ink-2)">Certificate of Completion — Level ' + (h ? h.n : lv.n) + "</div>" +
+      '<p style="margin-top:24px;font-size:18px">تشهد وحدة الإشراف التعليمي بأن</p><div class="nm">' + esc(t.name) + "</div>" +
+      '<p style="font-size:18px;margin-top:18px">قد أتم بنجاح <b>' + esc(name) + " من برنامج اللغة الإنجليزية للقيادات المدرسية</b>" + (band ? " (" + esc(band) + ")" : "") + "<br>بعدد " + count + ' درسًا، وبمتوسط درجات <b class="en">' + avg + "%</b>" + (fin != null ? ' ونتيجة اختبار نهائي <b class="en">' + fin + "%</b>" : "") + "</p>" +
+      '<p class="muted">بتاريخ ' + fmtDate(date) + '</p><div class="sig"><div>مشرف اللغة الإنجليزية<br><b>أ. مصطفى صلاح</b></div><div>المدير العام</div></div></div>';
+    top0(); setTimeout(function () { confetti(3500); }, 300);
+  };
+
+   
+  startFinal = function () {
+    loading("جارٍ تحميل الاختبار النهائي…");
+    api("apiGetFinal", S.session.id, S.session.pin).then(function (r) { FT = { q: r.questions, before: r.before, level: r.level || 1, levelName: r.levelName || "المستوى الأول", pass: r.pass || 75, a: r.questions.map(function () { return null; }) }; renderFinal(); top0(); })
+      .catch(function (e) { toast(e.message); renderTrainee(); });
+  };
+  renderFinal = function () {
+    var done = FT.a.filter(function (x) { return x !== null; }).length, l2 = FT.level >= 2;
+    var h = '<button class="back" onclick="renderTrainee()">→ صفحتي</button><div class="card"><div class="h1" style="font-size:22px">📝 الاختبار النهائي — ' + esc(FT.levelName) + "</div><p class=\"muted\">" +
+      (l2 ? FT.q.length + " سؤالًا من دروس هذا المستوى." : "نفس أسئلة اختبار تحديد المستوى (" + FT.q.length + " سؤالًا) لمقارنة مستواك قبل البرنامج وبعده.") +
+      ' للتأهل للمستوى التالي تحتاج <b class="en">' + FT.pass + '%</b> فأكثر. ' + (FT.before == null ? "" : "نتيجتك السابقة: <b class=\"en\">" + FT.before + "%</b>") + "</p></div>";
+    h += FT.q.map(function (q, i) {
+      return '<div class="card cq" style="margin-top:10px"><div class="q en" style="text-align:left;direction:ltr">' + (i + 1) + ". " + esc(q.q) + '</div><div class="os">' + q.o.map(function (o, k) {
+        return '<button class="o' + (FT.a[i] === k ? " right" : "") + '" onclick="FT.a[' + i + "]=" + k + ';renderFinal()">' + esc(o) + "</button>"; }).join("") + "</div></div>";
+    }).join("");
+    h += '<div class="row" style="margin-top:14px"><span class="muted">أجبت عن <b class="en">' + done + "/" + FT.q.length + '</b></span><span class="spacer"></span><button class="btn gold" id="ftSend" onclick="submitFinal()">تسليم الاختبار</button></div>';
+    var y = window.scrollY; show(h); window.scrollTo(0, y);
+  };
+  submitFinal = function () {
+    var miss = FT.a.filter(function (x) { return x === null; }).length;
+    if (miss && !confirm("لم تُجب عن " + miss + " سؤال. هل تريد التسليم؟")) return;
+    var b = document.getElementById("ftSend"); b.disabled = true; b.textContent = "جارٍ التصحيح…";
+    api("apiSubmitFinal", S.session.id, S.session.pin, FT.a).then(function (r) {
+      var diff = r.before == null ? null : r.pct - r.before;
+      var msg = r.passed ? (r.canPromote ? "🎉 اجتزت " + esc(r.levelName) + " وتأهلت إلى " + esc(r.nextName) + "!" : "🏆 اجتزت " + esc(r.levelName) + " بنجاح!") : "تحتاج " + r.pass + "% للتأهل — راجع دروسك و«كلماتي الصعبة» ثم أعد الاختبار.";
+      show('<button class="back" onclick="loadTraineeThen(renderTrainee)">→ صفحتي</button><div class="card" style="text-align:center"><div style="font-size:46px">' + (r.passed ? "🎖" : "📈") + '</div><div class="h1">نتيجة الاختبار النهائي — ' + esc(r.levelName || "") + '</div><div class="grid stats4" style="margin-top:14px">' +
+        kpi("🎯", r.before == null ? 0 : r.before, "٪", r.level >= 2 ? "نهاية المستوى السابق" : "قبل البرنامج") + kpi("🏁", r.pct, "٪", "نتيجتك الآن") + kpi("📈", diff == null ? 0 : diff, "", "نقطة تحسّن") + kpi("✅", r.correct, "/" + r.total, "إجابات صحيحة") +
+        '</div><p style="margin-top:14px;font-size:17px">' + msg + '</p><div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap">' +
+        (r.canPromote ? '<button class="btn gold" onclick="loadTraineeThen(lvPromote)">🚀 ابدأ ' + esc(r.nextName) + "</button>" : "") +
+        (r.passed ? '<button class="btn ghost" onclick="loadTraineeThen(function(){renderCert()})">📜 الشهادة</button>' : '<button class="btn" onclick="startFinal()">🔁 أعد الاختبار</button>') + "</div></div>");
+      top0(); if (r.passed) confetti(3000);
+    }).catch(function (e) { toast(e.message); b.disabled = false; b.textContent = "تسليم الاختبار"; });
+  };
+
+   
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var prGradeBase = prGrade;
+  prGrade = function (b64) {
+    try { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); if (PR.url) URL.revokeObjectURL(PR.url); PR.url = URL.createObjectURL(new Blob([u], { type: "audio/wav" })); } catch (e) {}
+    PR.busy = true;
+    prBox('<div class="pr-h"><b>⏳ جارٍ تحليل نطقك…</b></div><div class="pr-wait"><div class="spin" style="margin:6px auto 12px"></div><span dir="ltr">' + esc(PR.target) + "</span></div>");
+    api("apiPronounce", S.session.id, S.session.pin, S.lesson ? S.lesson.id : "", PR.target, { b64: b64, mime: "audio/wav" })
+      .then(function (r) { PR.busy = false; prResult(r); })
+      .catch(function (err) {
+        PR.busy = false;
+        var m = String(err.message || "");
+        if (/الحد اليومي|رمز الدخول/.test(m) || !SR) {
+          prBox('<div class="pr-h"><b>⚠️ لم يتم التصحيح</b><button class="pr-x" onclick="prClose()">✕</button></div><div class="pr-wait">' + esc(m) + '</div><div class="pr-act"><button class="btn sm ghost" onclick="speak(PR.target)">🔊 النطق الصحيح</button><button class="btn gold sm" onclick="pronOpen(PR.target)">🔁 حاول مرة أخرى</button></div>');
+          return;
+        }
+        prBox('<div class="pr-h"><b>🛟 التصحيح الذكي مشغول الآن</b><button class="pr-x" onclick="prClose()">✕</button></div><div class="pr-wait">جرّب <b>التصحيح المبسّط</b> من جهازك: اضغط الزر ثم انطق الجملة مرة واحدة بوضوح.<div dir="ltr" style="margin-top:8px;font-weight:700">' + esc(PR.target) + '</div></div><div class="pr-act"><button class="btn gold sm" onclick="prLocal()">🎤 ابدأ التصحيح المبسّط</button><button class="btn sm ghost" onclick="pronOpen(PR.target)">🔁 إعادة التصحيح الذكي</button></div>');
+      });
+  };
+  var norm = function (s) { return String(s || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(String); };
+  var close = function (a, b) {
+    if (a === b) return true; if (Math.abs(a.length - b.length) > 2) return false;
+    var d = [], i, j; for (i = 0; i <= a.length; i++) { d[i] = [i]; } for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length] <= (a.length > 5 ? 2 : 1);
+  };
+  window.prLocal = function () {
+    try {
+      var rec = new SR(); rec.lang = "en-US"; rec.interimResults = false; rec.maxAlternatives = 3;
+      PR.busy = true;
+      prBox('<div class="pr-h"><b>🎙 أستمع إليك الآن…</b></div><div class="pr-wait"><div class="spin" style="margin:6px auto 12px"></div><span dir="ltr">' + esc(PR.target) + "</span></div>");
+      rec.onresult = function (ev) {
+        PR.busy = false;
+        var alts = []; for (var k = 0; k < ev.results[0].length; k++) alts.push(ev.results[0][k].transcript);
+        var tw = norm(PR.target), best = null;
+        alts.forEach(function (h) {
+          var hw = norm(h), used = {}, words = tw.map(function (w) {
+            for (var i = 0; i < hw.length; i++) if (!used[i] && hw[i] === w) { used[i] = 1; return { w: w, r: "good" }; }
+            for (i = 0; i < hw.length; i++) if (!used[i] && close(w, hw[i])) { used[i] = 1; return { w: w, r: "close", heardAs: hw[i] }; }
+            return { w: w, r: "missing" };
+          });
+          var sc = Math.round(words.reduce(function (s, x) { return s + (x.r === "good" ? 1 : x.r === "close" ? 0.6 : 0); }, 0) * 100 / Math.max(1, words.length));
+          if (!best || sc > best.score) best = { score: sc, words: words, heard: h };
+        });
+        best.tip = "تصحيح مبسّط من جهازك (يقيس وضوح الكلمات فقط). للتصحيح الدقيق للأصوات جرّب التصحيح الذكي لاحقًا.";
+        prResult(best);
+      };
+      rec.onerror = function (e) { PR.busy = false; prBox('<div class="pr-h"><b>⚠️ تعذّر الاستماع</b><button class="pr-x" onclick="prClose()">✕</button></div><div class="pr-wait">' + (e.error === "not-allowed" ? "اسمح للمتصفح باستخدام الميكروفون." : e.error === "no-speech" ? "لم أسمع صوتًا، حاول مرة أخرى بصوت أوضح." : "المتصفح لا يدعم التصحيح المبسّط هنا.") + '</div><div class="pr-act"><button class="btn gold sm" onclick="prLocal()">🔁 حاول مرة أخرى</button><button class="btn sm ghost" onclick="speak(PR.target)">🔊 النطق الصحيح</button></div>'); };
+      rec.onend = function () { if (PR.busy) { PR.busy = false; } };
+      rec.start();
+    } catch (e) { PR.busy = false; toast("المتصفح لا يدعم التصحيح المبسّط."); }
+  };
+
+   
+  var renderAdminBase = renderAdmin;
+  renderAdmin = function () {
+    renderAdminBase();
+    try {
+      var bar = document.querySelector(".view > .row"); if (bar && !document.getElementById("admHealthBtn")) {
+        var b = document.createElement("button"); b.id = "admHealthBtn"; b.className = "btn sm gold"; b.textContent = "🩺 الصحة والنشاط"; b.onclick = renderHealth;
+        var sp = bar.querySelector(".spacer"); if (sp && sp.nextSibling) bar.insertBefore(b, sp.nextSibling); else bar.appendChild(b);
+      }
+    } catch (e) {}
+  };
+  var fmtT = function (ts) { try { return new Date(ts).toLocaleString("ar-SA-u-nu-latn", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+  window.renderHealth = function (run) {
+    loading(run ? "جارٍ تشغيل الفحص الآن…" : "جارٍ تحميل لوحة الصحة…");
+    api(run ? "apiAdminRunHealth" : "apiAdminHealth", ADM.pin).then(function (d) {
+      var H = d.health, okAll = H && !H.bad, s = d.stats || {};
+      var h = '<div class="row"><button class="back" onclick="renderAdmin()">→ لوحة المشرف</button><span class="spacer"></span><button class="btn sm gold" onclick="renderHealth(true)">▶ شغّل الفحص الآن</button><button class="btn sm ghost" onclick="renderHealth()">⟳ تحديث</button></div>';
+      h += '<div class="grid stats4" style="margin-top:12px">' + kpi("👥", s.leaders || 0, "", "القادة") + kpi("🟢", s.active7 || 0, "", "نشطون آخر 7 أيام") + kpi("📝", s.attempts7 || 0, "", "محاولات آخر 7 أيام") + kpi("🎖", (d.levels && d.levels[2]) || 0, "", "في المستوى الثاني") + "</div>";
+      h += '<div class="hp-grid"><div class="card"><div class="row"><b>🩺 الفحص اليومي</b><span class="spacer"></span><span class="badge ' + (okAll ? "ok" : "bad") + '">' + (H ? (okAll ? "سليم" : H.bad + " خلل") : "لم يُشغّل") + "</span></div>" +
+        (H ? '<div class="muted" style="font-size:13px">آخر فحص: ' + fmtT(H.at) + '</div><ul class="hp-list">' + H.res.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
+      var bk = d.backup, v = d.voice || {};
+      h += '<div class="card"><b>🗄 النسخ الاحتياطي الأسبوعي</b><p>' + (bk ? (bk.ok ? '✅ آخر نسخة: ' + fmtT(bk.at) + ' · <a href="' + bk.folder + '" target="_blank">فتح المجلد</a>' : "❌ فشلت آخر نسخة (" + fmtT(bk.at) + "): " + esc(bk.error || "")) : "لم تُنشأ نسخة بعد.") + '</p><div class="muted" style="font-size:13px">يعمل تلقائيًا كل جمعة 3 فجرًا ويحتفظ بآخر 8 نسخ.</div>' +
+        '<hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>🔊 توليد الأصوات الطبيعية</b><p>' + (v.at ? "آخر تشغيل: " + fmtT(v.at) + " · المتبقي: <b class=\"en\">" + (v.left || 0) + "</b> جملة" : "—") + "</p>" +
+        '<hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>🎯 أكثر الكلمات صعوبة عند القادة</b><div class="hp-words" dir="ltr">' + ((d.hardWords || []).map(function (w) { return '<span class="badge grey">' + esc(w[0]) + " · " + w[1] + "</span>"; }).join(" ") || '<span class="muted">لا توجد بعد</span>') + "</div></div></div>";
+      h += '<div class="card" style="margin-top:14px"><b>📜 سجل النشاط</b><table class="tbl" style="margin-top:8px"><tr><th>الوقت</th><th>القائد</th><th>النشاط</th><th>التفاصيل</th></tr>' +
+        (d.events || []).map(function (e) { return "<tr><td>" + fmtT(e[0]) + "</td><td>" + esc(e[2] || "—") + "</td><td>" + esc(e[3]) + "</td><td>" + esc(e[4]) + "</td></tr>"; }).join("") + "</table></div>";
+      show(h); top0();
+    }).catch(function (e) { toast(e.message); renderAdmin(); });
+  };
+})();
+</script>
+<style>
+.lvup{margin-top:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(135deg,#0d1b3d,#1c2f63)!important;color:#fff;border:1px solid rgba(212,175,55,.55)!important}
+.lvup .lvup-ic{font-size:44px}.lvup .lvup-t{flex:1;min-width:220px;line-height:1.9}.lvup .lvup-t b{color:#f3d27a;font-size:18px}.lvup .lvup-b{display:flex;gap:8px;flex-wrap:wrap}
+.lvup .btn.ghost{color:#fff;border-color:rgba(255,255,255,.4)}
+.lvtrack .lvt{display:flex;align-items:center;margin:12px 0 4px}.lvt-s{display:flex;flex-direction:column;align-items:center;gap:4px}
+.lvt-s span{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;border:2px solid #cfd6e4;color:#8a94a8;background:#fff}
+.lvt-s.done span{background:#1f8a5b;border-color:#1f8a5b;color:#fff}.lvt-s.cur span{background:#d4af37;border-color:#d4af37;color:#0d1b3d;box-shadow:0 0 0 5px rgba(212,175,55,.22)}
+.lvt-s small{font-size:12px;color:#6f7a92}.lvt i{flex:1;height:3px;background:#dfe4ee;margin:0 6px 18px}.lvt i.done{background:#1f8a5b}
+.lvt-c{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.hp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
+.hp-list{margin:8px 0 0;padding-inline-start:18px;line-height:1.9;font-size:14px}.hp-words{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+</style>
+
 
 <button id="installChip" type="button">📲 <span>ثبّت <b>تطبيق المنصة</b> على جوالك</span></button>
 <div id="iosTip"><button type="button" onclick="this.parentNode.style.display='none';try{localStorage.setItem('le_ios_tip','1')}catch(e){}">حسنًا</button>لتثبيت المنصة كتطبيق على الآيفون: اضغط زر المشاركة <b>⬆️</b> في أسفل Safari، ثم اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</div>
