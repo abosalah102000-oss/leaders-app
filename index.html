@@ -19,8 +19,12 @@
 @media (display-mode: standalone){body{overscroll-behavior-y:none}}
 #installChip{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:18px;z-index:70;display:none;align-items:center;gap:8px;border:1px solid rgba(232,212,154,.6);border-radius:999px;padding:10px 16px;background:linear-gradient(135deg,#0b1d3a,#1d3a66);color:#fff;font:700 14.5px Tajawal,system-ui;box-shadow:0 10px 28px rgba(5,14,31,.35);cursor:pointer}
 #installChip b{color:#f0d98e}
-#iosTip{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:71;display:none;background:#fff;color:#0f1c33;border:1px solid #e5e0d2;border-radius:16px;padding:14px 16px;box-shadow:0 14px 36px rgba(5,14,31,.3);font:15px/1.7 Tajawal,system-ui}
-#iosTip button{float:left;border:0;background:#0f2547;color:#fff;border-radius:10px;padding:4px 12px;font:700 13px Tajawal}
+#insSheet{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;background:rgba(5,14,31,.55)}
+#insSheet .is-card{width:100%;max-width:520px;background:#fff;color:#0f1c33;border-radius:22px 22px 0 0;padding:18px 20px calc(20px + env(safe-area-inset-bottom));font:16px/1.9 Tajawal,system-ui;box-shadow:0 -10px 40px rgba(5,14,31,.35)}
+#insSheet .is-h{display:flex;align-items:center;justify-content:space-between;font-size:18px;margin-bottom:6px}
+#insSheet .is-h button{border:0;background:#eef1f6;border-radius:50%;width:34px;height:34px;font-size:16px}
+#insSheet ol{padding-inline-start:22px;margin:6px 0}
+#insSheet .is-btn{width:100%;border:0;border-radius:14px;padding:12px;background:linear-gradient(135deg,#0b1d3a,#1d3a66);color:#fff;font:700 15px Tajawal,system-ui;margin-top:8px}
 </style>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2078,21 +2082,50 @@ if (INITIAL_TRAINEE) {
 .hp-list{margin:8px 0 0;padding-inline-start:18px;line-height:1.9;font-size:14px}.hp-words{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 </style>
 
+<a id="gasAppChip" target="_blank" rel="noopener" style="display:none;position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:18px;z-index:70;align-items:center;gap:8px;border:1px solid rgba(232,212,154,.6);border-radius:999px;padding:10px 16px;background:linear-gradient(135deg,#0b1d3a,#1d3a66);color:#fff;font:700 14.5px Tajawal,system-ui;box-shadow:0 10px 28px rgba(5,14,31,.35);text-decoration:none">📲 حمّل <b style="color:#f0d98e">تطبيق المنصة</b> على جوالك</a>
+<script>
+(function () {
+  try {
+    if (window.APP_API_URL) return;
+    var ua = navigator.userAgent || "";
+    if (!/android|iphone|ipad|ipod/i.test(ua) && !(navigator.maxTouchPoints > 1 && /macintosh/i.test(ua))) return;
+    var a = document.getElementById("gasAppChip"), u = "https://abosalah102000-oss.github.io/leaders-app/";
+    if (typeof INITIAL_TRAINEE !== "undefined" && INITIAL_TRAINEE) u += "?t=" + encodeURIComponent(INITIAL_TRAINEE);
+    a.href = u; setTimeout(function () { a.style.display = "inline-flex"; }, 1500);
+  } catch (e) {}
+})();
+</script>
 
 <button id="installChip" type="button">📲 <span>ثبّت <b>تطبيق المنصة</b> على جوالك</span></button>
-<div id="iosTip"><button type="button" onclick="this.parentNode.style.display='none';try{localStorage.setItem('le_ios_tip','1')}catch(e){}">حسنًا</button>لتثبيت المنصة كتطبيق على الآيفون: اضغط زر المشاركة <b>⬆️</b> في أسفل Safari، ثم اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</div>
+<div id="insSheet" onclick="if(event.target===this)this.style.display='none'"><div class="is-card"><div class="is-h"><b>📲 تثبيت تطبيق المنصة</b><button type="button" onclick="document.getElementById('insSheet').style.display='none'">✕</button></div><div id="insBody"></div></div></div>
 <script>
 (function () {
   if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
   var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
   if (standalone) return;
-  var chip = document.getElementById("installChip"), deferred = null;
+  var ua = navigator.userAgent || "", mobile = /android|iphone|ipad|ipod/i.test(ua) || (navigator.maxTouchPoints > 1 && /macintosh/i.test(ua));
+  var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.maxTouchPoints > 1 && /macintosh/i.test(ua));
+  var inApp = /FBAN|FBAV|Instagram|WhatsApp|Snapchat|Telegram|TikTok|Twitter| wv[)]/i.test(ua) || (ios && !/safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua));
+  var chip = document.getElementById("installChip"), sheet = document.getElementById("insSheet"), body = document.getElementById("insBody"), deferred = null;
+  var url = location.href.split("#")[0];
+  function guide() {
+    var h;
+    if (inApp) h = '<p>أنت تفتح الرابط من داخل تطبيق آخر (مثل واتساب)، وهذه الصفحة لا تسمح بالتثبيت.</p><ol><li>اضغط زر القائمة <b>⋮</b> أو <b>…</b> أعلى الشاشة.</li><li>اختر <b>«فتح في المتصفح»</b> أو <b>' + (ios ? '«فتح في Safari»' : '«فتح في Chrome»') + '</b>.</li><li>سيظهر لك زر التثبيت هناك.</li></ol><button type="button" class="is-btn" id="insCopy">📋 نسخ الرابط لفتحه في المتصفح</button>';
+    else if (ios) h = '<ol><li>اضغط زر المشاركة <b>⬆️</b> (أسفل الشاشة في Safari، أو أعلاها في Chrome).</li><li>مرّر للأسفل واختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</li><li>اضغط <b>«إضافة»</b> — ستظهر أيقونة المنصة على شاشتك.</li></ol>';
+    else h = '<ol><li>اضغط زر القائمة <b>⋮</b> أعلى يمين Chrome.</li><li>اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</li><li>اضغط <b>«تثبيت»</b> — ستظهر أيقونة المنصة على شاشتك.</li></ol>';
+    body.innerHTML = h; sheet.style.display = "flex";
+    var c = document.getElementById("insCopy");
+    if (c) c.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { c.textContent = "✅ تم نسخ الرابط — الصقه في المتصفح"; }).catch(function () { prompt("انسخ هذا الرابط وافتحه في المتصفح:", url); }); };
+  }
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; chip.style.display = "inline-flex"; });
-  chip.addEventListener("click", function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.finally(function () { chip.style.display = "none"; deferred = null; }); });
-  window.addEventListener("appinstalled", function () { chip.style.display = "none"; });
-  var ua = navigator.userAgent || "", ios = /iphone|ipad|ipod/i.test(ua) && !/crios|fxios/i.test(ua);
-  var seen = false; try { seen = localStorage.getItem("le_ios_tip") === "1"; } catch (e) {}
-  if (ios && !seen) setTimeout(function () { document.getElementById("iosTip").style.display = "block"; }, 2500);
+  chip.addEventListener("click", function () {
+    if (deferred) { deferred.prompt(); deferred.userChoice.finally(function () { chip.style.display = "none"; deferred = null; }); }
+    else guide();
+  });
+  window.addEventListener("appinstalled", function () { chip.style.display = "none"; sheet.style.display = "none"; });
+  if (mobile) setTimeout(function () { chip.style.display = "inline-flex"; }, 1500);
+  var seen = false; try { seen = sessionStorage.getItem("le_ins_seen") === "1"; } catch (e) {}
+  if (mobile && (inApp || ios) && !seen) setTimeout(function () { try { sessionStorage.setItem("le_ins_seen", "1"); } catch (e) {} guide(); }, 3000);
 })();
 </script>
 </body>
